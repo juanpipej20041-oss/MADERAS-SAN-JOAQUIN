@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Flash BI — Dashboard financiero ejecutivo" />
+    <meta name="theme-color" content="#07111f" />
+    <title>Flash BI | Dashboard financiero</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Navegación principal">
+        <a class="brand" href="/dashboard" aria-label="Abrir dashboard Flash BI">
+          <span class="brand-mark">F</span>
+          <span class="brand-copy"><strong>FLASH</strong><small>BUSINESS INTELLIGENCE</small></span>
+        </a>
+
+        <nav class="nav-list">
+          <a class="nav-item active" href="/dashboard" aria-current="page">
+            <span class="nav-icon">◫</span><span>Dashboard</span>
+          </a>
+          <a class="nav-item" href="#detalle">
+            <span class="nav-icon">≡</span><span>Reportes</span>
+          </a>
+          <a class="nav-item" href="#diagnostico">
+            <span class="nav-icon">✦</span><span>Diagnóstico</span>
+          </a>
+        </nav>
+
+        <div class="sidebar-foot">
+          <span class="status-dot"></span>
+          <span>Datos sincronizados</span>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">PANEL EJECUTIVO / FINANZAS</p>
+            <h1>Rendimiento financiero</h1>
+          </div>
+          <div class="topbar-actions">
+            <button class="icon-button" id="theme-toggle" type="button" aria-label="Cambiar tema">☼</button>
+            <button class="primary-button" id="download-report" type="button"><span>↓</span> Exportar reporte</button>
+          </div>
+        </header>
+
+        <section class="period-panel" aria-labelledby="period-title">
+          <div class="period-heading">
+            <span class="filter-icon">⌁</span>
+            <div><span id="period-title">Comparativo de periodos</span><small>Selecciona los periodos para actualizar los indicadores</small></div>
+          </div>
+          <div class="period-controls">
+            <label>Periodo base
+              <select id="base-period">
+                <option value="2024-1">2024 · Semestre 1</option>
+                <option value="2024-2">2024 · Semestre 2</option>
+                <option value="2025-1">2025 · Semestre 1</option>
+                <option value="2025-2">2025 · Semestre 2</option>
+              </select>
+            </label>
+            <span class="versus">VS</span>
+            <label>Periodo objetivo
+              <select id="target-period">
+                <option value="2025-1">2025 · Semestre 1</option>
+                <option value="2025-2">2025 · Semestre 2</option>
+                <option value="2024-1">2024 · Semestre 1</option>
+                <option value="2024-2">2024 · Semestre 2</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="kpi-grid" aria-label="Indicadores principales">
+          <article class="kpi-card"><span>INGRESOS TOTALES</span><strong id="kpi-income">$0</strong><em id="delta-income">0%</em></article>
+          <article class="kpi-card"><span>MARGEN BRUTO</span><strong id="kpi-margin">0%</strong><em id="delta-margin">0%</em></article>
+          <article class="kpi-card featured"><span>EBITDA</span><strong id="kpi-ebitda">$0</strong><em id="delta-ebitda">0%</em></article>
+          <article class="kpi-card"><span>TICKET PROMEDIO</span><strong id="kpi-ticket">$0</strong><em id="delta-ticket">0%</em></article>
+          <article class="kpi-card"><span>EFICIENCIA OPERATIVA</span><strong id="kpi-efficiency">0%</strong><em id="delta-efficiency">0%</em></article>
+        </section>
+
+        <section class="content-grid">
+          <article class="panel chart-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">COMPORTAMIENTO MENSUAL</p><h2>Ingresos por periodo</h2></div>
+              <div class="legend"><span><i class="base"></i>Base</span><span><i class="target"></i>Objetivo</span></div>
+            </div>
+            <div class="chart-wrap">
+              <svg id="revenue-chart" viewBox="0 0 760 300" role="img" aria-label="Gráfico comparativo de ingresos mensuales"></svg>
+            </div>
+          </article>
+
+          <article class="panel diagnostic-panel" id="diagnostico">
+            <div class="ai-heading"><span class="ai-icon">✦</span><div><p>FLASH AI</p><h2>Diagnóstico ejecutivo</h2></div></div>
+            <div id="diagnostic-content"></div>
+            <div class="pulse-orbit" aria-hidden="true"></div>
+          </article>
+        </section>
+
+        <section class="panel detail-panel" id="detalle">
+          <div class="panel-heading">
+            <div><p class="eyebrow">DETALLE COMERCIAL</p><h2>Desglose de líneas de negocio</h2></div>
+            <span class="updated-label">ACTUALIZADO AHORA</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Categoría</th><th>Periodo base</th><th>Periodo objetivo</th><th>Variación</th></tr></thead>
+              <tbody id="business-table"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
