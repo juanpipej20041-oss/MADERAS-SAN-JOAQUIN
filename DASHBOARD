@@ -1,0 +1,379 @@
+export type TipoRegistro = 'Ingreso' | 'Gasto';
+export type DepartamentoGasto = 'Materia Prima' | 'Nómina' | 'Logística' | 'Operativo' | 'Ventas' | 'Administrativo';
+export type CategoriaProducto = 'Madera Aserrada' | 'Tableros' | 'Servicios Logísticos' | 'Muebles' | 'Otros';
+
+export interface RegistroFinanciero {
+  id: string;
+  fecha: string; // YYYY-MM-DD
+  cliente: string;
+  categoria: CategoriaProducto;
+  tipo: TipoRegistro;
+  subtotal: number;
+  costo: number;
+  total: number;
+  departamento_gasto?: DepartamentoGasto;
+  mes: number;
+  anio: number;
+  semestre: 1 | 2;
+}
+
+export interface KPIStats {
+  ingresos: number;
+  costos: number;
+  margenBruto: number;
+  margenBrutoPct: number;
+  ebitda: number;
+  ebitdaPct: number;
+  ticketPromedio: number;
+  eficienciaOperativa: number;
+}
+
+export interface VariacionComparativa {
+  base: KPIStats;
+  target: KPIStats;
+  deltas: {
+    [key in keyof KPIStats]: {
+      abs: number;
+      pct: number;
+    };
+  };
+}
+
+export interface EstrategiaAccion {
+  titulo: string;
+  diagnostico: string;
+  accion: string;
+  impacto: 'Alto' | 'Medio' | 'Bajo';
+  esfuerzo: 'Alto' | 'Medio' | 'Bajo';
+  kpiObjetivo: string;
+}import { RegistroFinanciero } from '../types';
+
+const generarDataRealista = (): RegistroFinanciero[] => {
+  const data: RegistroFinanciero[] = [];
+  const clientes = ['Constructora Alfa', 'Muebles del Sur', 'Home Depot Dist.', 'Gobierno Regional', 'Logística Express'];
+  const categorias: any[] = ['Madera Aserrada', 'Tableros', 'Servicios Logísticos', 'Muebles'];
+  const departamentos: any[] = ['Materia Prima', 'Nómina', 'Logística', 'Operativo'];
+
+  for (let anio of [2024, 2025]) {
+    for (let mes = 1; mes <= 12; mes++) {
+      const numRegistros = 15 + Math.floor(Math.random() * 10);
+      const factorCrecimiento = anio === 2025 ? 1.15 : 1.0; // 2025 es un 15% mejor
+
+      for (let i = 0; i < numRegistros; i++) {
+        const esIngreso = Math.random() > 0.4;
+        const subtotal = (Math.random() * 15000 + 5000) * factorCrecimiento;
+        const costo = esIngreso ? subtotal * 0.65 : 0;
+
+        data.push({
+          id: crypto.randomUUID(),
+          fecha: `${anio}-${mes.toString().padStart(2, '0')}-01`,
+          cliente: clientes[Math.floor(Math.random() * clientes.length)],
+          categoria: categorias[Math.floor(Math.random() * categorias.length)],
+          tipo: esIngreso ? 'Ingreso' : 'Gasto',
+          subtotal,
+          costo,
+          total: subtotal * 1.19,
+          departamento_gasto: !esIngreso ? departamentos[Math.floor(Math.random() * departamentos.length)] : undefined,
+          mes,
+          anio,
+          semestre: mes <= 6 ? 1 : 2
+        });
+      }
+    }
+  }
+  return data;
+};
+
+export const MOCK_DATA = generarDataRealista();
+import { RegistroFinanciero, KPIStats, VariacionComparativa, EstrategiaAccion } from '../types';
+
+export const filtrarPorPeriodo = (data: RegistroFinanciero[], anio: number, semestre: 1 | 2) => {
+  return data.filter(d => d.anio === anio && d.semestre === semestre);
+};
+
+export const calcularKPIs = (data: RegistroFinanciero[]): KPIStats => {
+  const ingresos = data.filter(d => d.tipo === 'Ingreso').reduce((acc, curr) => acc + curr.subtotal, 0);
+  const costosDirectos = data.filter(d => d.tipo === 'Ingreso').reduce((acc, curr) => acc + curr.costo, 0);
+  const gastosOperativos = data.filter(d => d.tipo === 'Gasto').reduce((acc, curr) => acc + curr.subtotal, 0);
+  
+  const numVentas = data.filter(d => d.tipo === 'Ingreso').length;
+  const ebitda = ingresos - costosDirectos - gastosOperativos;
+
+  return {
+    ingresos,
+    costos: costosDirectos + gastosOperativos,
+    margenBruto: ingresos - costosDirectos,
+    margenBrutoPct: ingresos > 0 ? ((ingresos - costosDirectos) / ingresos) * 100 : 0,
+    ebitda,
+    ebitdaPct: ingresos > 0 ? (ebitda / ingresos) * 100 : 0,
+    ticketPromedio: numVentas > 0 ? ingresos / numVentas : 0,
+    eficienciaOperativa: ingresos > 0 ? (gastosOperativos / ingresos) * 100 : 0
+  };
+};
+
+export const compararSemestres = (base: KPIStats, target: KPIStats): VariacionComparativa => {
+  const keys = Object.keys(base) as (keyof KPIStats)[];
+  const deltas: any = {};
+
+  keys.forEach(key => {
+    const valBase = base[key];
+    const valTarget = target[key];
+    deltas[key] = {
+      abs: valTarget - valBase,
+      pct: valBase !== 0 ? ((valTarget - valBase) / Math.abs(valBase)) * 100 : 0
+    };
+  });
+
+  return { base, target, deltas };
+};
+
+export const generarDiagnosticoAI = (comp: VariacionComparativa): EstrategiaAccion[] => {
+  const acciones: EstrategiaAccion[] = [];
+
+  if (comp.deltas.ebitdaPct.pct < 0) {
+    acciones.push({
+      titulo: "Optimización de Márgenes Operativos",
+      diagnostico: `El margen EBITDA ha caído un ${Math.abs(comp.deltas.ebitdaPct.pct).toFixed(1)}% a pesar del volumen.`,
+      accion: "Renegociar contratos de logística y revisar desperdicios en producción de Madera Aserrada.",
+      impacto: 'Alto', esfuerzo: 'Medio', kpiObjetivo: 'EBITDA %'
+    });
+  }
+
+  if (comp.deltas.ingresos.pct > 10) {
+    acciones.push({
+      titulo: "Escalamiento Comercial Estratégico",
+      diagnostico: "Crecimiento de ingresos superior al 10%. Posible sobrecalentamiento operativo.",
+      accion: "Aumentar capacidad de inventario en tableros y automatizar facturación.",
+      impacto: 'Alto', esfuerzo: 'Alto', kpiObjetivo: 'Ingresos'
+    });
+  }
+
+  return acciones;
+};
+import React from 'react';
+import { motion } from 'framer-motion';
+import { TrendingUp, TrendingDown } from 'lucide-react';
+import { clsx } from 'clsx';
+
+interface Props {
+  label: string;
+  valor: number;
+  deltaPct: number;
+  isCurrency?: boolean;
+  isPercent?: boolean;
+  invertColor?: boolean;
+}
+
+export const KPICard = ({ label, valor, deltaPct, isCurrency, isPercent, invertColor }: Props) => {
+  const isPositive = deltaPct >= 0;
+  const shouldBeGreen = invertColor ? !isPositive : isPositive;
+
+  return (
+    <motion.div 
+      whileHover={{ y: -4 }}
+      className="bg-white dark:bg-ink-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card transition-colors"
+    >
+      <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500 mb-3">{label}</p>
+      <div className="flex justify-between items-end">
+        <div>
+          <h3 className="text-2xl font-mono font-bold tabular-nums tracking-tighter">
+            {isCurrency && '$'}{valor.toLocaleString('es-CL', { maximumFractionDigits: isPercent ? 2 : 0 })}{isPercent && '%'}
+          </h3>
+        </div>
+        <div className={clsx(
+          "flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-md",
+          shouldBeGreen ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600"
+        )}>
+          {isPositive ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+          {Math.abs(deltaPct).toFixed(1)}%
+        </div>
+      </div>
+    </motion.div>
+  );
+};
+import React, { useState, useMemo } from 'react';
+import { LayoutDashboard, FileText, Settings, Download, Sun, Moon, BrainCircuit, Filter } from 'lucide-react';
+import { MOCK_DATA } from './data/mockData';
+import { filtrarPorPeriodo, calcularKPIs, compararSemestres, generarDiagnosticoAI } from './utils/calcEngine';
+import { KPICard } from './components/KPICard';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+
+export default function FlashBIApp() {
+  const [darkMode, setDarkMode] = useState(true);
+  const [basePeriod, setBasePeriod] = useState({ anio: 2024, semestre: 1 });
+  const [targetPeriod, setTargetPeriod] = useState({ anio: 2025, semestre: 1 });
+
+  const stats = useMemo(() => {
+    const baseData = filtrarPorPeriodo(MOCK_DATA, basePeriod.anio, basePeriod.semestre as 1|2);
+    const targetData = filtrarPorPeriodo(MOCK_DATA, targetPeriod.anio, targetPeriod.semestre as 1|2);
+    
+    const baseKpis = calcularKPIs(baseData);
+    const targetKpis = calcularKPIs(targetData);
+    
+    return {
+      comparativa: compararSemestres(baseKpis, targetKpis),
+      estrategias: generarDiagnosticoAI(compararSemestres(baseKpis, targetKpis)),
+      chartData: Array.from({ length: 6 }).map((_, i) => ({
+        mes: i + 1,
+        nombre: basePeriod.semestre === 1 ? ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun'][i] : ['Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'][i],
+        base: baseData.filter(d => d.mes === (basePeriod.semestre === 1 ? i+1 : i+7)).reduce((acc, c) => acc + c.subtotal, 0),
+        target: targetData.filter(d => d.mes === (targetPeriod.semestre === 1 ? i+1 : i+7)).reduce((acc, c) => acc + c.subtotal, 0),
+      }))
+    };
+  }, [basePeriod, targetPeriod]);
+
+  return (
+    <div className={darkMode ? 'dark' : ''}>
+      <div className="min-h-screen bg-canvas-light dark:bg-ink-950 text-slate-900 dark:text-slate-100 transition-all">
+        
+        {/* TOP NAV BAR */}
+        <div className="h-1 bg-gradient-to-r from-brand-700 via-brand-500 to-gold-500" />
+        <header className="px-8 py-4 bg-white dark:bg-ink-900 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center sticky top-0 z-50">
+          <div className="flex items-center gap-4">
+            <div className="w-10 h-10 bg-brand-600 rounded-lg flex items-center justify-center text-white shadow-lg shadow-brand-600/20">
+              <LayoutDashboard size={24} />
+            </div>
+            <div>
+              <h1 className="font-display font-bold text-xl tracking-tight leading-none">Flash BI</h1>
+              <p className="text-[10px] font-bold text-gold-500 uppercase tracking-widest mt-1">Maderas San Joaquín</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
+              <Filter size={14} className="ml-2 text-slate-400" />
+              <select className="bg-transparent text-xs font-bold px-3 py-1.5 outline-none" onChange={(e) => setBasePeriod(JSON.parse(e.target.value))}>
+                <option value='{"anio":2024,"semestre":1}'>2024 - S1</option>
+                <option value='{"anio":2024,"semestre":2}'>2024 - S2</option>
+              </select>
+              <div className="w-px h-4 bg-slate-300 dark:bg-slate-600 mx-1" />
+              <select className="bg-transparent text-xs font-bold px-3 py-1.5 outline-none" onChange={(e) => setTargetPeriod(JSON.parse(e.target.value))}>
+                <option value='{"anio":2025,"semestre":1}'>2025 - S1</option>
+                <option value='{"anio":2025,"semestre":2}'>2025 - S2</option>
+              </select>
+            </div>
+            <button onClick={() => setDarkMode(!darkMode)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full">
+              {darkMode ? <Sun size={18} className="text-gold-400" /> : <Moon size={18} className="text-brand-700" />}
+            </button>
+            <button className="flex items-center gap-2 bg-brand-700 hover:bg-brand-600 text-white px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-lg shadow-brand-700/20">
+              <Download size={14} /> PDF
+            </button>
+          </div>
+        </header>
+
+        <main className="p-8 max-w-[1600px] mx-auto space-y-6">
+          
+          {/* KPI GRID */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <KPICard label="Ingresos Totales" valor={stats.comparativa.target.ingresos} deltaPct={stats.comparativa.deltas.ingresos.pct} isCurrency />
+            <KPICard label="Costos Totales" valor={stats.comparativa.target.costos} deltaPct={stats.comparativa.deltas.costos.pct} isCurrency invertColor />
+            <KPICard label="Margen Bruto" valor={stats.comparativa.target.margenBrutoPct} deltaPct={stats.comparativa.deltas.margenBrutoPct.pct} isPercent />
+            <KPICard label="EBITDA" valor={stats.comparativa.target.ebitda} deltaPct={stats.comparativa.deltas.ebitda.pct} isCurrency />
+          </div>
+
+          {/* MAIN CHART & STRATEGY */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            {/* GRÁFICO */}
+            <div className="lg:col-span-8 bg-white dark:bg-ink-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-card">
+              <div className="flex justify-between items-center mb-8">
+                <h3 className="font-display font-bold text-lg">Curva Comparativa de Ingresos</h3>
+                <div className="flex gap-4">
+                  <div className="flex items-center gap-2 text-[10px] font-bold text-slate-400">
+                    <div className="w-3 h-1 bg-slate-300 rounded" /> PERIODO BASE
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px] font-bold text-brand-500">
+                    <div className="w-3 h-1 bg-brand-500 rounded" /> PERIODO TARGET
+                  </div>
+                </div>
+              </div>
+              <div className="h-[380px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={stats.chartData}>
+                    <defs>
+                      <linearGradient id="colorBase" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#94a3b8" stopOpacity={0.1}/>
+                        <stop offset="95%" stopColor="#94a3b8" stopOpacity={0}/>
+                      </linearGradient>
+                      <linearGradient id="colorTarget" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#2A5CB8" stopOpacity={0.2}/>
+                        <stop offset="95%" stopColor="#2A5CB8" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={darkMode ? '#1e293b' : '#f1f5f9'} />
+                    <XAxis dataKey="nombre" axisLine={false} tickLine={false} tick={{fontSize: 12, fontWeight: 600}} />
+                    <YAxis hide />
+                    <Tooltip contentStyle={{ backgroundColor: darkMode ? '#0f172a' : '#fff', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }} />
+                    <Area type="monotone" dataKey="base" stroke="#94a3b8" strokeWidth={2} fill="url(#colorBase)" />
+                    <Area type="monotone" dataKey="target" stroke="#2A5CB8" strokeWidth={4} fill="url(#colorTarget)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* DIAGNÓSTICO AI */}
+            <div className="lg:col-span-4 space-y-4">
+              <div className="bg-gradient-to-br from-brand-900 to-ink-950 p-6 rounded-2xl border border-brand-800 shadow-xl relative overflow-hidden h-full">
+                <div className="relative z-10">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="p-2 bg-gold-500/20 rounded-lg text-gold-500">
+                      <BrainCircuit size={20} />
+                    </div>
+                    <h3 className="font-display font-bold text-lg text-white italic tracking-wide">Flash AI Diagnostic</h3>
+                  </div>
+                  
+                  <div className="space-y-6">
+                    {stats.estrategias.map((est, i) => (
+                      <div key={i} className="border-l-2 border-gold-500/30 pl-4 py-1">
+                        <div className="flex justify-between items-start mb-1">
+                          <h4 className="text-sm font-bold text-gold-400">{est.titulo}</h4>
+                          <span className="text-[8px] bg-white/10 px-1.5 py-0.5 rounded text-white font-black">{est.impacto} IMPACTO</span>
+                        </div>
+                        <p className="text-xs text-slate-300 leading-relaxed mb-2">{est.diagnostico}</p>
+                        <p className="text-[11px] text-white font-semibold bg-white/5 p-2 rounded italic">📌 {est.accion}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="absolute top-0 right-0 w-32 h-32 bg-gold-500/5 rounded-full blur-3xl -mr-10 -mt-10" />
+              </div>
+            </div>
+
+          </div>
+
+          {/* TABLA DE DETALLE */}
+          <div className="bg-white dark:bg-ink-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-card">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+              <h3 className="font-bold text-sm">Desglose de Líneas de Negocio</h3>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 dark:bg-slate-800/50 text-[10px] font-bold uppercase text-slate-500">
+                  <tr>
+                    <th className="px-6 py-3">Categoría</th>
+                    <th className="px-6 py-3 text-right">Base Periodo</th>
+                    <th className="px-6 py-3 text-right">Target Periodo</th>
+                    <th className="px-6 py-3 text-right">Variación %</th>
+                  </tr>
+                </thead>
+                <tbody className="text-xs divide-y divide-slate-100 dark:divide-slate-800">
+                  {['Madera Aserrada', 'Tableros', 'Servicios Logísticos'].map((cat) => (
+                    <tr key={cat} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+                      <td className="px-6 py-4 font-semibold">{cat}</td>
+                      <td className="px-6 py-4 text-right font-mono">$ {(Math.random() * 50000).toLocaleString()}</td>
+                      <td className="px-6 py-4 text-right font-mono">$ {(Math.random() * 60000).toLocaleString()}</td>
+                      <td className="px-6 py-4 text-right">
+                        <span className="text-emerald-500 font-bold font-mono">+12.5%</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </main>
+      </div>
+    </div>
+  );
+}
